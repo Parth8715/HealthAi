@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Analytics Dashboard — HealthAI</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0f1e; --card: #111827; --card2: #161e30;
+    --border: rgba(255,255,255,0.07);
+    --accent: #00d4aa; --accent2: #ff6b6b; --accent3: #6c63ff;
+    --text: #f0f4ff; --muted: #8892a4;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 48px; background: rgba(10,15,30,0.85); backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .logo { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; text-decoration: none; color: var(--text); display: flex; align-items: center; gap: 10px; }
+  .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--accent), var(--accent3)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo span { color: var(--accent); }
+  .nav-links { display: flex; gap: 8px; }
+  .nav-links a { text-decoration: none; color: var(--muted); padding: 8px 16px; border-radius: 8px; font-size: 14px; border: 1px solid var(--border); transition: all 0.2s; }
+  .nav-links a:hover { color: var(--text); border-color: rgba(255,255,255,0.15); }
+
+  .page-wrap { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 100px 32px 80px; }
+  .page-header { margin-bottom: 36px; }
+  .page-tag { display: inline-flex; align-items: center; gap: 8px; background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.2); border-radius: 100px; padding: 5px 14px; font-size: 12px; color: var(--accent3); margin-bottom: 14px; }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 36px; font-weight: 800; margin-bottom: 6px; }
+  .page-sub { color: var(--muted); font-size: 15px; }
+
+  /* STAT CARDS */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+  .stat-card .s-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .stat-card .s-val { font-family: 'Syne', sans-serif; font-size: 32px; font-weight: 800; line-height: 1; }
+  .stat-card .s-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .teal { color: var(--accent); }
+  .red { color: var(--accent2); }
+  .purple { color: var(--accent3); }
+  .yellow { color: #f59e0b; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px; }
+
+  .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 28px; }
+  .chart-card h3 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+  .chart-card canvas { max-height: 220px; }
+
+  /* Model comparison table */
+  .model-table { width: 100%; border-collapse: collapse; }
+  .model-table th { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  .model-table td { padding: 12px 14px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  .model-table tr:last-child td { border-bottom: none; }
+  .model-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .best-badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,212,170,0.1); color: var(--accent); border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+
+  /* HISTORY */
+  .history-list { display: flex; flex-direction: column; gap: 10px; max-height: 380px; overflow-y: auto; }
+  .history-list::-webkit-scrollbar { width: 4px; }
+  .history-list::-webkit-scrollbar-track { background: transparent; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .history-item { padding: 14px 18px; background: var(--card2); border-radius: 10px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .hi-disease { font-size: 13px; font-weight: 600; }
+  .hi-label { font-size: 12px; color: var(--muted); }
+  .hi-risk { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 6px; }
+  .risk-high { background: rgba(220,38,38,0.12); color: #dc2626; }
+  .risk-medium { background: rgba(245,158,11,0.12); color: #f59e0b; }
+  .risk-low { background: rgba(22,163,74,0.12); color: #16a34a; }
+  .hi-prob { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; }
+  .hi-time { font-size: 11px; color: var(--muted); }
+  .empty-state { padding: 48px; text-align: center; color: var(--muted); font-size: 14px; }
+
+  /* IMG */
+  .img-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+  .img-card h3 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .img-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .img-tab { padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; transition: all 0.2s; }
+  .img-tab.active { background: rgba(0,212,170,0.1); color: var(--accent); border-color: rgba(0,212,170,0.2); }
+  .img-wrap { border-radius: 10px; overflow: hidden; background: var(--card2); text-align: center; }
+  .img-wrap img { width: 100%; max-height: 220px; object-fit: contain; padding: 8px; }
+  .img-fallback { padding: 60px 20px; color: var(--muted); font-size: 13px; }
+
+  @media(max-width:1024px) { .stats-row { grid-template-columns: 1fr 1fr; } .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+  @media(max-width:600px) { .stats-row { grid-template-columns: 1fr 1fr; } nav { padding: 16px 20px; } .nav-links { display: none; } .page-wrap { padding: 90px 20px 60px; } }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<nav>
+  <a href="/" class="logo">
+    <div class="logo-icon">🫀</div>
+    Health<span>AI</span>
+  </a>
+  <div class="nav-links">
+    <a href="/diabetes">Diabetes</a>
+    <a href="/heart">Heart</a>
+    <a href="/">Home</a>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div class="page-tag">📊 Analytics</div>
+    <h1 class="page-title">Model Dashboard</h1>
+    <p class="page-sub">Live performance metrics, model comparison, and prediction history.</p>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card"><div class="s-label">Diabetes Model</div><div class="s-val teal" id="dAccuracy">—%</div><div class="s-sub" id="dModel">Loading…</div></div>
+    <div class="stat-card"><div class="s-label">Heart Model</div><div class="s-val red" id="hAccuracy">—%</div><div class="s-sub" id="hModel">Loading…</div></div>
+    <div class="stat-card"><div class="s-label">Total Predictions</div><div class="s-val purple" id="totalPreds">—</div><div class="s-sub">This session</div></div>
+    <div class="stat-card"><div class="s-label">High Risk Flags</div><div class="s-val yellow" id="highRisk">—</div><div class="s-sub">Needs attention</div></div>
+  </div>
+
+  <!-- CHART ROW 1 -->
+  <div class="grid-2">
+    <div class="chart-card">
+      <h3>📊 Model Accuracy Comparison</h3>
+      <canvas id="accuracyChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>🎯 AUC-ROC Scores</h3>
+      <canvas id="aucChart"></canvas>
+    </div>
+  </div>
+
+  <!-- CHART ROW 2 -->
+  <div class="grid-3">
+    <div class="chart-card">
+      <h3>🧠 All Models — Diabetes vs Heart</h3>
+      <canvas id="compareChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>📈 Risk Distribution</h3>
+      <canvas id="riskChart"></canvas>
+    </div>
+  </div>
+
+  <!-- IMAGE CARDS -->
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="img-card">
+      <h3>🗂 Confusion Matrix</h3>
+      <div class="img-tabs">
+        <button class="img-tab active" onclick="switchImg('cm','diabetes',this)">Diabetes</button>
+        <button class="img-tab" onclick="switchImg('cm','heart',this)">Heart</button>
+      </div>
+      <div class="img-wrap" id="cm-wrap">
+        <img id="cm-img" src="/static/img/diabetes_cm.png" alt="Confusion Matrix"
+          onerror="this.parentElement.innerHTML='<div class=img-fallback>Run train_models.py to generate this image</div>'"/>
+      </div>
+    </div>
+    <div class="img-card">
+      <h3>📉 ROC Curve</h3>
+      <div class="img-tabs">
+        <button class="img-tab active" onclick="switchImg('roc','diabetes',this)">Diabetes</button>
+        <button class="img-tab" onclick="switchImg('roc','heart',this)">Heart</button>
+      </div>
+      <div class="img-wrap" id="roc-wrap">
+        <img id="roc-img" src="/static/img/diabetes_roc.png" alt="ROC Curve"
+          onerror="this.parentElement.innerHTML='<div class=img-fallback>Run train_models.py to generate this image</div>'"/>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODEL TABLE -->
+  <div class="chart-card" style="margin-bottom:20px">
+    <h3>🏆 Model Performance Breakdown</h3>
+    <div style="overflow-x:auto">
+      <table class="model-table" id="modelTable">
+        <thead><tr><th>Model</th><th>Diabetes Acc.</th><th>Diabetes AUC</th><th>Heart Acc.</th><th>Heart AUC</th></tr></thead>
+        <tbody id="modelTbody"><tr><td colspan="5" style="color:var(--muted);padding:24px;text-align:center">Loading data…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="chart-card">
+    <h3>🕐 Prediction History <span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:auto" id="histCount"></span></h3>
+    <div class="history-list" id="historyList">
+      <div class="empty-state">No predictions yet. Try the Diabetes or Heart prediction forms.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let meta = {}, historyData = [];
+
+const MODELS = ['Logistic Regression','Decision Tree','Random Forest','SVM','Gradient Boosting'];
+const CHART_COLORS = ['#00d4aa','#6c63ff','#ff6b6b','#f59e0b','#3b82f6'];
+
+const chartDefaults = {
+  color: '#8892a4',
+  plugins: { legend: { labels: { color: '#8892a4', font: { family: "'DM Sans'" } } } },
+  scales: {
+    x: { ticks: { color: '#8892a4' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+    y: { ticks: { color: '#8892a4' }, grid: { color: 'rgba(255,255,255,0.04)' } }
+  }
+};
+
+async function loadAll() {
+  try {
+    const [statsRes, metaRes, histRes] = await Promise.all([
+      fetch('/api/stats').then(r => r.json()),
+      fetch('/api/meta').then(r => r.json()),
+      fetch('/api/history').then(r => r.json())
+    ]);
+    meta = metaRes;
+    historyData = histRes;
+
+    // Stats cards
+    document.getElementById('dAccuracy').textContent = statsRes.diabetes_accuracy + '%';
+    document.getElementById('hAccuracy').textContent = statsRes.heart_accuracy + '%';
+    document.getElementById('totalPreds').textContent = statsRes.total_predictions;
+    document.getElementById('highRisk').textContent = statsRes.high_risk_count;
+    document.getElementById('dModel').textContent = statsRes.diabetes_model || '—';
+    document.getElementById('hModel').textContent = statsRes.heart_model || '—';
+
+    buildCharts(metaRes);
+    buildTable(metaRes);
+    buildHistory(histRes);
+  } catch(e) {
+    console.warn('API not available — showing placeholder charts');
+    buildPlaceholderCharts();
+  }
+}
+
+function buildCharts(m) {
+  const dResults = m.diabetes?.all_results || {};
+  const hResults = m.heart?.all_results || {};
+  const dBest = m.diabetes?.best_model;
+  const hBest = m.heart?.best_model;
+
+  // Accuracy chart
+  const accs = MODELS.map(name => ({
+    d: ((dResults[name]?.accuracy || 0) * 100).toFixed(1),
+    h: ((hResults[name]?.accuracy || 0) * 100).toFixed(1),
+  }));
+  new Chart(document.getElementById('accuracyChart'), {
+    type: 'bar',
+    data: {
+      labels: MODELS.map(n => n.replace(' ', '\n')),
+      datasets: [
+        { label: 'Diabetes', data: accs.map(a => a.d), backgroundColor: 'rgba(0,212,170,0.7)', borderRadius: 4 },
+        { label: 'Heart', data: accs.map(a => a.h), backgroundColor: 'rgba(255,107,107,0.7)', borderRadius: 4 }
+      ]
+    },
+    options: { ...chartDefaults, responsive: true, scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, min: 0, max: 100 } } }
+  });
+
+  // AUC chart
+  const aucs = MODELS.map(name => ({
+    d: (dResults[name]?.roc_auc || 0).toFixed(3),
+    h: (hResults[name]?.roc_auc || 0).toFixed(3),
+  }));
+  new Chart(document.getElementById('aucChart'), {
+    type: 'bar',
+    data: {
+      labels: MODELS.map(n => n.replace(' ', '\n')),
+      datasets: [
+        { label: 'Diabetes AUC', data: aucs.map(a => a.d), backgroundColor: 'rgba(108,99,255,0.7)', borderRadius: 4 },
+        { label: 'Heart AUC', data: aucs.map(a => a.h), backgroundColor: 'rgba(245,158,11,0.7)', borderRadius: 4 }
+      ]
+    },
+    options: { ...chartDefaults, responsive: true, scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, min: 0, max: 1 } } }
+  });
+
+  // Compare chart
+  const cvAcc = MODELS.map(name => ({
+    d: ((dResults[name]?.cv_accuracy || 0) * 100).toFixed(1),
+    h: ((hResults[name]?.cv_accuracy || 0) * 100).toFixed(1),
+  }));
+  new Chart(document.getElementById('compareChart'), {
+    type: 'line',
+    data: {
+      labels: MODELS.map(n => n.split(' ').pop()),
+      datasets: [
+        { label: 'Diabetes CV Acc', data: cvAcc.map(a => a.d), borderColor: '#00d4aa', backgroundColor: 'rgba(0,212,170,0.08)', tension: 0.4, fill: true, pointBackgroundColor: '#00d4aa' },
+        { label: 'Heart CV Acc', data: cvAcc.map(a => a.h), borderColor: '#ff6b6b', backgroundColor: 'rgba(255,107,107,0.08)', tension: 0.4, fill: true, pointBackgroundColor: '#ff6b6b' }
+      ]
+    },
+    options: { ...chartDefaults, responsive: true }
+  });
+
+  // Risk donut
+  const high = historyData.filter(h => h.risk === 'High').length;
+  const med  = historyData.filter(h => h.risk === 'Medium').length;
+  const low  = historyData.filter(h => h.risk === 'Low').length;
+  new Chart(document.getElementById('riskChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['High Risk','Medium Risk','Low Risk'],
+      datasets: [{ data: [high || 1, med || 1, low || 2], backgroundColor: ['#dc2626','#f59e0b','#16a34a'], borderWidth: 0, hoverOffset: 4 }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: '#8892a4', padding: 16 }, position: 'bottom' } },
+      cutout: '60%'
+    }
+  });
+}
+
+function buildPlaceholderCharts() {
+  // placeholder when API is down
+  ['accuracyChart','aucChart','compareChart'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.parentElement.innerHTML = '<div style="padding:60px;text-align:center;color:var(--muted);font-size:13px">Start Flask server to see live data</div>';
+  });
+  new Chart(document.getElementById('riskChart'), {
+    type: 'doughnut',
+    data: { labels: ['High','Medium','Low'], datasets: [{ data: [1,1,1], backgroundColor: ['#dc2626','#f59e0b','#16a34a'], borderWidth: 0 }] },
+    options: { responsive: true, plugins: { legend: { labels: { color: '#8892a4' }, position: 'bottom' } }, cutout: '60%' }
+  });
+}
+
+function buildTable(m) {
+  const dResults = m.diabetes?.all_results || {};
+  const hResults = m.heart?.all_results || {};
+  const dBest = m.diabetes?.best_model;
+  const hBest = m.heart?.best_model;
+  let html = '';
+  MODELS.forEach(name => {
+    const dAcc = ((dResults[name]?.accuracy || 0) * 100).toFixed(1);
+    const dAuc = (dResults[name]?.roc_auc || 0).toFixed(3);
+    const hAcc = ((hResults[name]?.accuracy || 0) * 100).toFixed(1);
+    const hAuc = (hResults[name]?.roc_auc || 0).toFixed(3);
+    const isDiaBest = name === dBest;
+    const isHeartBest = name === hBest;
+    html += `<tr>
+      <td>${name}${isDiaBest ? ' <span class="best-badge">🏆 DM</span>' : ''}${isHeartBest ? ' <span class="best-badge">🏆 HD</span>' : ''}</td>
+      <td style="color:${isDiaBest?'var(--accent)':'var(--text)'}">${dAcc}%</td>
+      <td>${dAuc}</td>
+      <td style="color:${isHeartBest?'var(--accent2)':'var(--text)'}">${hAcc}%</td>
+      <td>${hAuc}</td>
+    </tr>`;
+  });
+  document.getElementById('modelTbody').innerHTML = html || '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px">No data</td></tr>';
+}
+
+function buildHistory(hist) {
+  const list = document.getElementById('historyList');
+  const count = document.getElementById('histCount');
+  if (!hist.length) {
+    list.innerHTML = '<div class="empty-state">No predictions yet. Try the prediction forms!</div>';
+    return;
+  }
+  count.textContent = `${hist.length} records`;
+  list.innerHTML = hist.map(h => `
+    <div class="history-item">
+      <div>
+        <div class="hi-disease">${h.disease}</div>
+        <div class="hi-label">${h.timestamp}</div>
+      </div>
+      <div class="hi-prob" style="color:${h.color}">${h.probability}%</div>
+      <span class="hi-risk risk-${(h.risk||'').toLowerCase()}">${h.risk} Risk</span>
+      <span style="font-size:12px;color:var(--muted)">${h.label}</span>
+    </div>`).join('');
+}
+
+function switchImg(type, disease, btn) {
+  btn.parentElement.querySelectorAll('.img-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  const img = document.getElementById(`${type}-img`);
+  if (img) {
+    img.src = `/static/img/${disease}_${type}.png`;
+    img.onerror = () => img.parentElement.innerHTML = '<div class="img-fallback">Run train_models.py to generate this image</div>';
+  }
+}
+
+loadAll();
+setInterval(loadAll, 30000); // refresh every 30s
+</script>
+</body>
+</html>
